@@ -81,41 +81,40 @@ exports.handler = async (event) => {
           quantity: 1
         };
       }
-      if (!item || !["bracelet", "collier"].includes(item.type) ||
-          !Number.isInteger(Number(item.chain)) || Number(item.chain) < 0 || Number(item.chain) > 3 ||
-          !Array.isArray(item.charms) || item.charms.length > 145 ||
-          !item.charms.every((c) => Number.isInteger(Number(c)) && Number(c) >= 0 && Number(c) < 145)) {
+      const allowedTypes = ["bracelet", "collier", "porte-cle", "boucles", "chaussures"];
+      const hasChain = item && ["bracelet", "collier"].includes(item.type);
+      if (!item || !allowedTypes.includes(item.type) ||
+          (hasChain && (!Number.isInteger(Number(item.chain)) || Number(item.chain) < 0 || Number(item.chain) > 3)) ||
+          (!hasChain && item.chain !== null && item.chain !== undefined) ||
+          !Array.isArray(item.charms) || item.charms.length > 155 ||
+          !item.charms.every((c) => Number.isInteger(Number(c)) && Number(c) >= 0 && Number(c) < 155) ||
+          (item.type === "boucles" && (item.charms.length < 2 || item.charms.length % 2 !== 0 ||
+            item.charms.some((c, i, arr) => i % 2 === 1 && Number(c) !== Number(arr[i-1]))))) {
         throw new Error("Un bijou ou un charm n’est pas valide. Vérifie le panier.");
       }
-      const base = item.type === "bracelet" ? 9 : 12;
-      const price = base + item.charms.length;
+      const bases = {bracelet:9,collier:12,"porte-cle":7,boucles:7,chaussures:5};
+      const charmCount = item.charms.length;
+      const price = bases[item.type] + charmCount;
       const suppliedNames = Array.isArray(item.charmNames) ? item.charmNames : [];
       const names = item.charms.map((c, index) => {
         const name = suppliedNames[index];
-        return typeof name === "string" && name.trim()
-          ? name.trim().slice(0, 80)
-          : `Charm ${Number(c) + 1}`;
+        return typeof name === "string" && name.trim() ? name.trim().slice(0, 80) : `Charm ${Number(c) + 1}`;
       }).join(", ");
       const chainNames = ["Chaîne 1", "Chaîne 2", "Chaîne 3", "Chaîne 4"];
-      const productName = item.type === "bracelet" ? "Bracelet personnalisé" : "Collier personnalisé";
-      return {
-        price_data: {
-          currency: "eur",
-          unit_amount: price * 100,
-          product_data: {
-            name: productName,
-            description: `${chainNames[Number(item.chain)]} · ordre des charms de gauche à droite : ${names || "aucun charm"}`
-          }
-        },
-        quantity: 1
-      };
+      const productNames = {bracelet:"Bracelet personnalisé",collier:"Collier personnalisé","porte-cle":"Porte-clés personnalisé",boucles:"Paire de boucles d’oreilles personnalisées",chaussures:"Bijoux de chaussures personnalisés"};
+      const description = hasChain
+        ? `${chainNames[Number(item.chain)]} · charms : ${names || "aucun"}`
+        : `${item.type === "boucles" ? "Deux breloques identiques par paire" : "Sans chaîne"} · charms : ${names || "aucun"}`;
+      return {price_data:{currency:"eur",unit_amount:price*100,product_data:{name:productNames[item.type],description}},quantity:1};
     });
 
     const subtotal = cart.reduce((sum, item) => {
       if (item && typeof item.type === "string" && item.type.startsWith("catalogue-")) {
         return sum + (cataloguePrices[item.type] || 0);
       }
-      return sum + (item.type === "bracelet" ? 9 : 12) * 100 + item.charms.length * 100;
+      const bases = {bracelet:9,collier:12,"porte-cle":7,boucles:7,chaussures:5};
+      const charmCount = item.charms.length;
+      return sum + (bases[item.type] + charmCount) * 100;
     }, 0) / 100;
 
     // Livraison offerte à partir de 60 € de bijoux, avant réduction.
