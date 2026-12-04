@@ -10,11 +10,13 @@
   function updateCartCount(){ document.querySelectorAll("[data-cart-count], #headerCartCountFixed, #headerCartCount").forEach(el => el.textContent = String(cart.length)); }
   function itemLabel(item){
     if(item.type && item.type.startsWith("catalogue-")) return `${item.title || "Bijou"} · ${euro(item.price)}`;
-    const type = item.type === "bracelet" ? "Bracelet" : "Collier";
-    const chain = ["Chaîne 1","Chaîne 2","Chaîne 3","Chaîne 4"][Number(item.chain)] || "Chaîne";
+    const labels = {bracelet:"Bracelet",collier:"Collier","porte-cle":"Porte-clés",boucles:"Boucles d’oreilles (la paire)",chaussures:"Bijoux de chaussures"};
+    const type = labels[item.type] || "Bijou personnalisé";
+    const chain = ["Chaîne 1","Chaîne 2","Chaîne 3","Chaîne 4"][Number(item.chain)] || "";
     const names = Array.isArray(item.charmNames) ? item.charmNames : [];
     const charms = names.length ? names.join(" → ") : ((item.charms || []).length ? (item.charms || []).map((c,i)=>"Charm "+(Number(c)+1)).join(" → ") : "sans charm");
-    return `${type} — ${chain} · Ordre des charms : ${charms} · ${euro(item.price)}`;
+    const chainText = ["bracelet","collier"].includes(item.type) ? ` — ${chain}` : "";
+    return `${type}${chainText} · ${item.type==="boucles"?"Paire identique":"Charms"} : ${charms} · ${euro(item.price)}`;
   }
   function renderCart(){
     updateCartCount();
