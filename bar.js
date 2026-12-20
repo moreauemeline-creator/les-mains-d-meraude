@@ -18,17 +18,11 @@
     const name=label?label.textContent.replace(/\s*·\s*1\s*€\s*$/," ").trim():`Charm ${Number(charm)+1}`;
     return {name:name.replace(/\s+/g," ").trim(),src:image?.src||"",alt:image?.alt||name};
   }
-  function defaultPosition(index,total){
-    const angle=(Math.PI/4)+(Math.PI/2)*(total<=1?.5:index/(total-1));
-    return {x:.5+.31*Math.cos(angle),y:.5+.31*Math.sin(angle)};
-  }
-  function ensurePositions(){
-    if(selectedType==="boucles")return;
-    while(charmPositions.length<selectedCharms.length)charmPositions.push(defaultPosition(charmPositions.length,selectedCharms.length));
-    charmPositions=charmPositions.slice(0,selectedCharms.length);
-  }
   function chooseType(type){
     if(!types[type])return;
+    const wasChain=!!types[selectedType]?.chain;
+    const willBeChain=!!types[type].chain;
+    if(willBeChain&&!wasChain) charmPositions=selectedCharms.map(()=>null);
     selectedType=type;
     document.querySelectorAll(".typeChoice").forEach(label=>{
       const radio=label.querySelector('input[name="jewelType"]');
@@ -45,48 +39,29 @@
     const intro=document.querySelector(".charmOrderIntro");
     if(intro)intro.textContent=type==="boucles"
       ?"Chaque sélection crée une paire avec deux charms identiques. L’ordre est automatiquement identique sur les deux boucles."
-      :"Déplace directement tes charms sur la chaîne avec ton doigt ou ta souris. Tu peux aussi les réorganiser dans la liste ci-dessous.";
-    ensurePositions();renderPlaced();renderSummary();
+      :"Choisis l’ordre de placement de tes charms, de gauche à droite. Utilise les flèches pour les déplacer.";
+    renderSummary();
   }
   function chooseChain(i){selectedChain=i;document.querySelectorAll(".chainChoice").forEach((b,j)=>b.classList.toggle("active",j===i));renderSummary();}
   function addCharm(i){
     if(selectedType==="boucles") selectedCharms.push(i,i);
-    else {selectedCharms.push(i);charmPositions.push(defaultPosition(charmPositions.length,selectedCharms.length));}
+    else selectedCharms.push(i);
     renderPlaced();renderSummary();
   }
   function removeCharm(index){
     if(selectedType==="boucles"){
-      const charm=selectedCharms[index];selectedCharms=selectedCharms.filter(c=>c!==charm);
-    }else {selectedCharms.splice(index,1);charmPositions.splice(index,1);}
+      const charm=selectedCharms[index];
+      selectedCharms=selectedCharms.filter(c=>c!==charm);
+    }else selectedCharms.splice(index,1);
+    if(types[selectedType].chain) charmPositions.splice(index,1);
     renderPlaced();renderSummary();
   }
   function moveSelectedCharm(index,direction){
     if(selectedType==="boucles")return;
     const target=index+direction;if(target<0||target>=selectedCharms.length)return;
     [selectedCharms[index],selectedCharms[target]]=[selectedCharms[target],selectedCharms[index]];
-    [charmPositions[index],charmPositions[target]]=[charmPositions[target],charmPositions[index]];
+    if(types[selectedType].chain) [charmPositions[index],charmPositions[target]]=[charmPositions[target],charmPositions[index]];
     renderPlaced();renderSummary();
-  }
-  function makeDraggable(img,index){
-    let startX=0,startY=0,moved=false;
-    img.addEventListener("pointerdown",event=>{
-      if(selectedType==="boucles")return;
-      event.preventDefault();event.stopPropagation();
-      startX=event.clientX;startY=event.clientY;moved=false;
-      img.classList.add("isDragging");
-      try{img.setPointerCapture(event.pointerId);}catch(e){}
-    });
-    img.addEventListener("pointermove",event=>{
-      if(!img.hasPointerCapture?.(event.pointerId))return;
-      const rect=document.querySelector(".jewel").getBoundingClientRect();
-      if(Math.abs(event.clientX-startX)+Math.abs(event.clientY-startY)>3)moved=true;
-      const x=Math.max(.045,Math.min(.955,(event.clientX-rect.left)/rect.width));
-      const y=Math.max(.06,Math.min(.94,(event.clientY-rect.top)/rect.height));
-      charmPositions[index]={x,y};img.style.left=(x*100)+"%";img.style.top=(y*100)+"%";
-    });
-    const finish=()=>{img.classList.remove("isDragging");img.dataset.dragged=moved?"1":"0";};
-    img.addEventListener("pointerup",finish);img.addEventListener("pointercancel",finish);
-    img.addEventListener("click",()=>{if(img.dataset.dragged==="1"){img.dataset.dragged="0";return;}removeCharm(index);});
   }
   function renderCharmOrder(){
     const list=document.getElementById("selectedCharmOrder");if(!list)return;list.innerHTML="";
@@ -110,15 +85,26 @@
   function renderPlaced(){
     const placed=document.getElementById("placed");if(!placed)return;placed.innerHTML="";
     const shown=selectedType==="boucles"?selectedCharms.filter((c,i)=>i%2===0):selectedCharms;
-    if(selectedType!=="boucles")ensurePositions();
     shown.forEach((charm,index)=>{
       const info=charmInfo(charm);if(!info.src)return;
       const img=document.createElement("img");img.className="placed";img.src=info.src;img.alt=info.alt;
-      const pos=selectedType==="boucles"?{x:.5,y:.5}:charmPositions[index];
-      img.style.left=(pos.x*100)+"%";img.style.top=(pos.y*100)+"%";img.style.transform="translate(-50%,-50%)";
-      img.title=selectedType==="boucles"?"Charm de la paire":"Fais glisser pour déplacer · Clique pour retirer";
-      if(selectedType!=="boucles")makeDraggable(img,index);
-      else img.style.pointerEvents="none";
+      if(types[selectedType].chain){
+        const pos=charmPositions[index]||{x:50+(index-(shown.length-1)/2)*Math.min(11,60/Math.max(1,shown.length-1)),y:67+Math.abs(index-(shown.length-1)/2)*1.5};
+        charmPositions[index]=pos;
+        img.style.left=pos.x+"%";img.style.top=pos.y+"%";img.style.transform="translate(-50%,-50%)";
+        img.style.cursor="grab";img.draggable=false;
+        img.addEventListener("pointerdown",event=>{
+          event.preventDefault();img.setPointerCapture(event.pointerId);img.style.cursor="grabbing";
+          const move=e=>{const r=placed.getBoundingClientRect();const x=Math.max(3,Math.min(97,(e.clientX-r.left)/r.width*100));const y=Math.max(3,Math.min(97,(e.clientY-r.top)/r.height*100));charmPositions[index]={x,y};img.style.left=x+"%";img.style.top=y+"%";};
+          const end=()=>{img.style.cursor="grab";img.removeEventListener("pointermove",move);img.removeEventListener("pointerup",end);img.removeEventListener("pointercancel",end);};
+          img.addEventListener("pointermove",move);img.addEventListener("pointerup",end);img.addEventListener("pointercancel",end);
+        });
+        img.title="Faire glisser pour déplacer";
+      }else{
+        const angle=(index*137)%360,radius=110+(index%3)*45;
+        img.style.transform=`translate(${Math.cos(angle*Math.PI/180)*radius}px,${Math.sin(angle*Math.PI/180)*radius}px)`;
+        img.title="Cliquer pour retirer";img.style.cursor="pointer";img.onclick=()=>removeCharm(selectedType==="boucles"?index*2:index);
+      }
       placed.appendChild(img);
     });
     const count=document.getElementById("count");if(count)count.textContent=selectedType==="boucles"?`${shown.length} paire${shown.length>1?"s":""}`:`${selectedCharms.length} charm${selectedCharms.length>1?"s":""}`;
@@ -136,13 +122,13 @@
   function addConfiguredToCart(){
     if(selectedType==="boucles" && (!selectedCharms.length || selectedCharms.length%2!==0)){alert("Choisis au moins une breloque pour créer ta paire.");return;}
     const config=types[selectedType], count=selectedCharms.length;
-    const item={type:selectedType,chain:config.chain?selectedChain:null,charms:[...selectedCharms],charmNames:selectedCharms.map(ch=>charmInfo(ch).name),positions:charmPositions.map(p=>({x:p.x,y:p.y})),price:config.base+count};
+    const item={type:selectedType,chain:config.chain?selectedChain:null,charms:[...selectedCharms],charmNames:selectedCharms.map(ch=>charmInfo(ch).name),...(config.chain?{positions:charmPositions.map(p=>p?{...p}:null)}:{}),price:config.base+count};
     if(editingCartIndex>=0&&cart[editingCartIndex]&&!(cart[editingCartIndex].type||"").startsWith("catalogue-"))cart[editingCartIndex]=item;else cart.push(item);
     window.LME.saveCart();window.location.href="panier.html?ajoute=1";
   }
   window.chooseType=chooseType;window.chooseChain=chooseChain;window.addCharm=addCharm;window.removeCharm=removeCharm;window.addConfiguredToCart=addConfiguredToCart;
   if(editingCartIndex>=0&&cart[editingCartIndex]&&!(cart[editingCartIndex].type||"").startsWith("catalogue-")){
-    const item=cart[editingCartIndex];selectedType=types[item.type]?item.type:"collier";selectedChain=Number(item.chain)||0;selectedCharms=Array.isArray(item.charms)?[...item.charms]:[];charmPositions=Array.isArray(item.positions)?item.positions.map(p=>({x:Number(p.x),y:Number(p.y)})):[];
+    const item=cart[editingCartIndex];selectedType=types[item.type]?item.type:"collier";selectedChain=Number(item.chain)||0;selectedCharms=Array.isArray(item.charms)?[...item.charms]:[];charmPositions=Array.isArray(item.positions)?item.positions.map(p=>p?{...p}:null):[];
   }
   chooseType(selectedType);chooseChain(selectedChain);renderPlaced();renderSummary();
 })();

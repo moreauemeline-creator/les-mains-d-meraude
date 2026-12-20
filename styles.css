@@ -175,8 +175,6 @@ body{background:var(--cream);font-family:Georgia,serif;color:var(--ink)}
 .homeNotice{padding:14px 5vw;margin:0;background:#f5edda;color:#785b1d;text-align:center;font:14px Arial,sans-serif}
 .breakdownRow{display:flex;justify-content:space-between;gap:12px;font:14px/1.5 Arial,sans-serif;padding:5px 0}.breakdownGrand{font-weight:bold;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 
-/* Placement libre des breloques sur la chaîne */
-#placed{position:absolute;inset:0;z-index:2;pointer-events:none}
-#placed .placed{position:absolute;width:clamp(42px,7vw,68px);height:clamp(42px,7vw,68px);object-fit:contain;filter:drop-shadow(0 5px 6px rgba(0,0,0,.2));cursor:grab;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-drag:none;animation:pop .2s}
-#placed .placed.isDragging{cursor:grabbing;z-index:5;filter:drop-shadow(0 8px 10px rgba(0,0,0,.28)) scale(1.08)}
-.dragHint{margin:12px 0 0;text-align:center;color:var(--green);font:12px/1.5 Arial,sans-serif}
+/* Déplacement des charms : uniquement dans l’aperçu des colliers et bracelets */
+.jewel #placed{position:absolute;inset:0;pointer-events:none}
+.jewel #placed .placed{pointer-events:auto;touch-action:none}
