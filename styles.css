@@ -175,6 +175,11 @@ body{background:var(--cream);font-family:Georgia,serif;color:var(--ink)}
 .homeNotice{padding:14px 5vw;margin:0;background:#f5edda;color:#785b1d;text-align:center;font:14px Arial,sans-serif}
 .breakdownRow{display:flex;justify-content:space-between;gap:12px;font:14px/1.5 Arial,sans-serif;padding:5px 0}.breakdownGrand{font-weight:bold;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 
-/* Déplacement des charms : uniquement dans l’aperçu des colliers et bracelets */
-.jewel #placed{position:absolute;inset:0;pointer-events:none}
-.jewel #placed .placed{pointer-events:auto;touch-action:none}
+
+/* Schémas du Bar à Charms : base visible pour chaque type de création */
+.jewel #jewelBase{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;pointer-events:none}
+.jewel #jewelBase .jewelDiagram{display:block;width:100%;height:100%;max-width:760px;overflow:visible}
+.jewel #placed{position:absolute;inset:0;z-index:2;pointer-events:none}
+.jewel #placed .placed{pointer-events:auto;z-index:2;user-select:none;-webkit-user-drag:none;touch-action:none}
+.jewel .placed{width:clamp(48px,8vw,72px);height:clamp(48px,8vw,72px)}
+@media(max-width:480px){.jewel .placed{width:54px;height:54px}}
